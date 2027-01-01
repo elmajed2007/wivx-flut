@@ -59,5 +59,9 @@
   "excuseTitle": "Can't attend the hearing",
   "excuseHint": "What prevents you?",
   "cancel": "Cancel",
-  "submit": "Submit"
+  "submit": "Submit",
+  "accountTitle": "My account",
+  "labelOffice": "Office",
+  "labelLawyers": "Lawyers",
+  "labelClients": "Clients"
 }

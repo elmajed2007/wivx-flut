@@ -53,5 +53,9 @@
   "excuseTitle": "تعذّر حضور الجلسة",
   "excuseHint": "ما الذي يمنعك؟",
   "cancel": "إلغاء",
-  "submit": "إرسال"
+  "submit": "إرسال",
+  "accountTitle": "حسابي",
+  "labelOffice": "المكتب",
+  "labelLawyers": "المحامون",
+  "labelClients": "الموكِّلون"
 }

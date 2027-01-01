@@ -4,12 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config.dart';
 import '../data/api_client.dart';
 import '../data/auth_repository.dart';
+import 'prefs.dart';
 
-enum AuthStatus { loggedOut, awaitingCode, loggedIn }
+enum AuthStatus { unknown, loggedOut, awaitingCode, loggedIn }
 
 class AuthState {
   const AuthState({
-    this.status = AuthStatus.loggedOut,
+    this.status = AuthStatus.unknown,
     this.ticket,
     this.name,
     this.mobile,
@@ -49,6 +50,19 @@ class AuthController extends Notifier<AuthState> {
 
   AuthRepository get _repo => ref.read(authRepositoryProvider);
 
+  /// Called at launch: restore the last office and any live session.
+  Future<void> restore() async {
+    final slug = ref.read(prefsProvider).getString(kOfficeSlug);
+    if (slug != null && slug.isNotEmpty) {
+      ref.read(configProvider.notifier).state =
+          ref.read(configProvider).copyWith(slug: slug);
+    }
+    final name = await _repo.fetchName();
+    state = name != null
+        ? AuthState(status: AuthStatus.loggedIn, name: name)
+        : const AuthState(status: AuthStatus.loggedOut);
+  }
+
   Future<void> requestCode(String slug, String mobile) async {
     state = state.copyWith(busy: true, error: null);
     ref.read(configProvider.notifier).state =
@@ -71,6 +85,7 @@ class AuthController extends Notifier<AuthState> {
     state = state.copyWith(busy: true, error: null);
     try {
       final name = await _repo.signIn(ticket, code.trim());
+      await ref.read(prefsProvider).setString(kOfficeSlug, ref.read(configProvider).slug);
       state = AuthState(status: AuthStatus.loggedIn, name: name);
     } on DioException catch (e) {
       state = state.copyWith(busy: false, error: _message(e));
@@ -78,13 +93,18 @@ class AuthController extends Notifier<AuthState> {
   }
 
   void backToMobile() {
-    state = const AuthState();
+    state = const AuthState(status: AuthStatus.loggedOut);
   }
 
-  void logout() {
-    // Drop the Dio client (and its cookie jar) so the session is cleared.
+  Future<void> logout() async {
+    try {
+      await ref.read(cookieJarProvider).deleteAll();
+    } catch (_) {
+      // best effort
+    }
+    await ref.read(prefsProvider).remove(kOfficeSlug);
     ref.invalidate(dioProvider);
-    state = const AuthState();
+    state = const AuthState(status: AuthStatus.loggedOut);
   }
 
   String? _message(DioException e) {

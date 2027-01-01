@@ -2,12 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'features/account/account_screen.dart';
 import 'features/login/login_screen.dart';
 import 'features/matters/document_viewer_screen.dart';
 import 'features/matters/matter_detail_screen.dart';
 import 'features/matters/matter_messages_screen.dart';
 import 'features/matters/matters_list_screen.dart';
 import 'features/matters/request_screen.dart';
+import 'features/splash/splash_screen.dart';
 import 'state/auth_controller.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -16,18 +18,27 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
-    initialLocation: '/login',
+    initialLocation: '/splash',
     refreshListenable: refresh,
     redirect: (context, state) {
       final status = ref.read(authProvider).status;
-      final atLogin = state.matchedLocation == '/login';
-      if (status != AuthStatus.loggedIn && !atLogin) return '/login';
-      if (status == AuthStatus.loggedIn && atLogin) return '/home';
+      final loc = state.matchedLocation;
+      if (status == AuthStatus.unknown) {
+        return loc == '/splash' ? null : '/splash';
+      }
+      if (status == AuthStatus.loggedOut) {
+        return loc == '/login' ? null : '/login';
+      }
+      if (status == AuthStatus.loggedIn && (loc == '/login' || loc == '/splash')) {
+        return '/home';
+      }
       return null;
     },
     routes: [
+      GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
       GoRoute(path: '/home', builder: (_, __) => const MattersListScreen()),
+      GoRoute(path: '/account', builder: (_, __) => const AccountScreen()),
       GoRoute(
         path: '/matter/:id',
         builder: (_, state) =>
