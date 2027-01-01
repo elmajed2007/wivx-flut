@@ -2,8 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'features/home/home_screen.dart';
 import 'features/login/login_screen.dart';
+import 'features/matters/matter_detail_screen.dart';
+import 'features/matters/matter_messages_screen.dart';
+import 'features/matters/matters_list_screen.dart';
 import 'state/auth_controller.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -23,7 +25,17 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
-      GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
+      GoRoute(path: '/home', builder: (_, __) => const MattersListScreen()),
+      GoRoute(
+        path: '/matter/:id',
+        builder: (_, state) =>
+            MatterDetailScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/matter/:id/messages',
+        builder: (_, state) =>
+            MatterMessagesScreen(id: state.pathParameters['id']!),
+      ),
     ],
   );
 });
