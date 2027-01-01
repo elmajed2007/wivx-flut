@@ -1,0 +1,18 @@
+{
+  "@@locale": "ar",
+  "appTitle": "ويفكس",
+  "loginHeading": "دخول الموكل",
+  "officeLabel": "المكتب",
+  "officeHint": "رمز المكتب، مثل manara",
+  "mobileLabel": "رقم الجوال",
+  "sendCode": "أرسل الرمز",
+  "codeLabel": "رمز التحقق",
+  "signIn": "دخول",
+  "changeMobile": "تغيير الرقم",
+  "codeSentTo": "أُرسل رمز إلى {mobile}.",
+  "homeHi": "مرحباً، {name}",
+  "loggedInNote": "تم تسجيل دخولك. ستظهر هنا قضاياك ومستنداتك وطلبات خدمتك في الإصدارات القادمة.",
+  "logout": "خروج",
+  "errorGeneric": "حدث خطأ، حاول مرة أخرى.",
+  "fieldRequired": "مطلوب"
+}

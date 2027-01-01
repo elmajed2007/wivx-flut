@@ -1,0 +1,20 @@
+{
+  "@@locale": "en",
+  "appTitle": "WivX",
+  "loginHeading": "Client sign-in",
+  "officeLabel": "Office",
+  "officeHint": "Office code, e.g. manara",
+  "mobileLabel": "Mobile number",
+  "sendCode": "Send code",
+  "codeLabel": "Verification code",
+  "signIn": "Sign in",
+  "changeMobile": "Change number",
+  "codeSentTo": "A code was sent to {mobile}.",
+  "@codeSentTo": { "placeholders": { "mobile": { "type": "String" } } },
+  "homeHi": "Welcome, {name}",
+  "@homeHi": { "placeholders": { "name": { "type": "String" } } },
+  "loggedInNote": "You are signed in. Your matters, documents and service requests will appear here in upcoming releases.",
+  "logout": "Sign out",
+  "errorGeneric": "Something went wrong. Please try again.",
+  "fieldRequired": "Required"
+}
