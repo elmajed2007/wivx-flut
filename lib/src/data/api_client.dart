@@ -5,10 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config.dart';
 
+/// The cookie jar is created in `main()` (it needs an async storage path) and
+/// injected via a ProviderScope override.
+final cookieJarProvider = Provider<CookieJar>(
+  (ref) => throw UnimplementedError('cookieJarProvider must be overridden in main()'),
+);
+
 /// A Dio client scoped to the current office's client portal (`/{slug}/my/`).
-///
-/// Cookies are kept in memory for now (the server issues a session cookie on
-/// sign-in); persistence across app restarts is a later step.
+/// The session cookie is persisted by [cookieJarProvider] across restarts.
 final dioProvider = Provider<Dio>((ref) {
   final cfg = ref.watch(configProvider);
   final dio = Dio(
@@ -17,10 +21,9 @@ final dioProvider = Provider<Dio>((ref) {
       connectTimeout: const Duration(seconds: 15),
       receiveTimeout: const Duration(seconds: 20),
       headers: {'Accept': 'application/json'},
-      // The portal uses 2xx (202 on code request) for success.
       validateStatus: (status) => status != null && status < 400,
     ),
   );
-  dio.interceptors.add(CookieManager(CookieJar()));
+  dio.interceptors.add(CookieManager(ref.watch(cookieJarProvider)));
   return dio;
 });

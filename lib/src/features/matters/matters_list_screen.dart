@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 
 import '../../data/matters_repository.dart';
-import '../../state/auth_controller.dart';
 import '../../state/matters_providers.dart';
 import '../../widgets/async_view.dart';
 
@@ -22,9 +21,9 @@ class MattersListScreen extends ConsumerWidget {
         title: Text(l.mattersTitle),
         actions: [
           IconButton(
-            tooltip: l.logout,
-            icon: const Icon(Icons.logout),
-            onPressed: () => ref.read(authProvider.notifier).logout(),
+            tooltip: l.accountTitle,
+            icon: const Icon(Icons.person_outline),
+            onPressed: () => context.push('/account'),
           ),
         ],
       ),
