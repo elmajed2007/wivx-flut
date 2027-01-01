@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'features/login/login_screen.dart';
+import 'features/matters/document_viewer_screen.dart';
 import 'features/matters/matter_detail_screen.dart';
 import 'features/matters/matter_messages_screen.dart';
 import 'features/matters/matters_list_screen.dart';
+import 'features/matters/request_screen.dart';
 import 'state/auth_controller.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -35,6 +37,22 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/matter/:id/messages',
         builder: (_, state) =>
             MatterMessagesScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/request/:id',
+        builder: (_, state) => RequestScreen(rid: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/doc/:id',
+        builder: (_, state) {
+          final extra = state.extra;
+          final map = extra is Map ? extra : const {};
+          return DocumentViewerScreen(
+            docId: state.pathParameters['id']!,
+            pages: (map['pages'] as int?) ?? 1,
+            name: map['name'] as String?,
+          );
+        },
       ),
     ],
   );

@@ -26,7 +26,7 @@ class MatterDetailScreen extends ConsumerWidget {
         title: Text(l.matterTitle),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.go('/matter/$id/messages'),
+        onPressed: () => context.push('/matter/$id/messages'),
         icon: const Icon(Icons.chat_bubble_outline),
         label: Text(l.messagesTitle),
       ),
@@ -39,10 +39,27 @@ class MatterDetailScreen extends ConsumerWidget {
             Text(m.title, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
             _facts(context, l, m),
+            if (m.requests.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              _Section(title: l.sectionRequests),
+              ...m.requests.map((r) => Card(
+                    color: Theme.of(context).colorScheme.tertiaryContainer,
+                    child: ListTile(
+                      leading: const Icon(Icons.upload_file_outlined),
+                      title: Text(r.title),
+                      subtitle: r.due.isEmpty ? null : Text('${l.fieldDue}: ${r.due}'),
+                      trailing: const Icon(Icons.chevron_left),
+                      onTap: () => context.push('/request/${r.id}'),
+                    ),
+                  )),
+            ],
             if (m.hearings.isNotEmpty) ...[
               const SizedBox(height: 16),
               _Section(title: l.sectionHearings),
-              ...m.hearings.map((h) => _HearingTile(h: h)),
+              ...m.hearings.map((h) => _HearingTile(
+                    h: h,
+                    onAnswer: (attend) => _answer(context, ref, h.id, attend),
+                  )),
             ],
             if (m.updates.isNotEmpty) ...[
               const SizedBox(height: 16),
@@ -62,6 +79,9 @@ class MatterDetailScreen extends ConsumerWidget {
                     leading: const Icon(Icons.description_outlined),
                     title: Text(d.name),
                     subtitle: Text(l.documentPages(d.pages)),
+                    trailing: const Icon(Icons.chevron_left),
+                    onTap: () => context.push('/doc/${d.id}',
+                        extra: {'pages': d.pages, 'name': d.name}),
                   )),
             ],
             const SizedBox(height: 80),
@@ -69,6 +89,41 @@ class MatterDetailScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _answer(BuildContext context, WidgetRef ref, String hid, bool attend) async {
+    final l = AppLocalizations.of(context)!;
+    String reason = '';
+    if (!attend) {
+      final c = TextEditingController();
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(l.excuseTitle),
+          content: TextField(
+            controller: c,
+            minLines: 2,
+            maxLines: 4,
+            decoration: InputDecoration(hintText: l.excuseHint),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.submit)),
+          ],
+        ),
+      );
+      if (ok != true || c.text.trim().length < 3) return;
+      reason = c.text.trim();
+    }
+    try {
+      await ref.read(mattersRepositoryProvider).answerHearing(hid, attend, reason);
+      ref.invalidate(matterDetailProvider(id));
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l.errorGeneric)));
+      }
+    }
   }
 
   Widget _facts(BuildContext context, AppLocalizations l, MatterDetail m) {
@@ -121,16 +176,56 @@ class _Section extends StatelessWidget {
 }
 
 class _HearingTile extends StatelessWidget {
-  const _HearingTile({required this.h});
+  const _HearingTile({required this.h, required this.onAnswer});
   final Hearing h;
+  final void Function(bool attend) onAnswer;
+
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final bits = [h.court, h.place, h.lawyer].where((e) => e.isNotEmpty).join(' · ');
-    return ListTile(
-      dense: true,
-      leading: const Icon(Icons.event_outlined),
-      title: Text(h.atLocal),
-      subtitle: bits.isEmpty ? null : Text(bits),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          dense: true,
+          leading: const Icon(Icons.event_outlined),
+          title: Text(h.atLocal),
+          subtitle: bits.isEmpty ? null : Text(bits),
+        ),
+        if (h.awaitingAnswer)
+          Padding(
+            padding: const EdgeInsets.only(right: 16, left: 16, bottom: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => onAnswer(true),
+                    child: Text(l.attend),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => onAnswer(false),
+                    child: Text(l.excuse),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else if (h.clientNeeded && h.clientAnswer.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(right: 16, left: 16, bottom: 8),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                h.clientAnswer == 'yes' ? l.answeredAttend : l.answeredExcuse,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

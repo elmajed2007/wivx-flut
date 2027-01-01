@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,7 +9,7 @@ import 'api_client.dart';
 String _s(dynamic v) => v == null ? '' : v.toString();
 
 class Hearing {
-  Hearing({required this.id, required this.atLocal, required this.lawyer, required this.court, required this.place, required this.clientNeeded});
+  Hearing({required this.id, required this.atLocal, required this.lawyer, required this.court, required this.place, required this.clientNeeded, required this.clientAnswer});
 
   final String id;
   final String atLocal;
@@ -15,6 +17,9 @@ class Hearing {
   final String court;
   final String place;
   final bool clientNeeded;
+  final String clientAnswer; // '', 'yes', 'no'
+
+  bool get awaitingAnswer => clientNeeded && clientAnswer.isEmpty;
 
   factory Hearing.fromJson(Map<String, dynamic> j) => Hearing(
         id: _s(j['id']),
@@ -23,6 +28,7 @@ class Hearing {
         court: _s(j['court']),
         place: _s(j['place']),
         clientNeeded: j['client_needed'] == true,
+        clientAnswer: _s(j['client_answer']),
       );
 }
 
@@ -48,6 +54,24 @@ class DocMeta {
         name: _s(j['name']),
         at: _s(j['at']),
         pages: (j['pages'] as List?)?.length ?? (j['pages'] is int ? j['pages'] as int : 0),
+      );
+}
+
+/// A document the office asked the client to provide (client_request).
+class CaseRequest {
+  CaseRequest({required this.id, required this.title, required this.text, required this.due, required this.state});
+  final String id;
+  final String title;
+  final String text;
+  final String due;
+  final String state;
+  bool get isOpen => state == 'open';
+  factory CaseRequest.fromJson(Map<String, dynamic> j) => CaseRequest(
+        id: _s(j['id']),
+        title: _s(j['title']),
+        text: _s(j['text']),
+        due: _s(j['due']),
+        state: _s(j['state']),
       );
 }
 
@@ -80,7 +104,7 @@ class Matter {
 }
 
 class MatterDetail {
-  MatterDetail({required this.id, required this.title, required this.kind, required this.stage, required this.state, required this.lead, required this.court, required this.caseNumber, required this.opponents, required this.hearings, required this.updates, required this.documents});
+  MatterDetail({required this.id, required this.title, required this.kind, required this.stage, required this.state, required this.lead, required this.court, required this.caseNumber, required this.opponents, required this.hearings, required this.updates, required this.documents, required this.requests});
 
   final String id;
   final String title;
@@ -94,8 +118,14 @@ class MatterDetail {
   final List<Hearing> hearings;
   final List<CaseUpdate> updates;
   final List<DocMeta> documents;
+  final List<CaseRequest> requests;
 
   bool get isOpen => state == 'open';
+
+  static List<Map<String, dynamic>> _maps(dynamic v) =>
+      ((v as List?) ?? const [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
 
   factory MatterDetail.fromJson(Map<String, dynamic> j) => MatterDetail(
         id: _s(j['id']),
@@ -107,14 +137,31 @@ class MatterDetail {
         court: _s(j['court']),
         caseNumber: _s(j['case_number']),
         opponents: ((j['opponents'] as List?) ?? const []).map(_s).toList(),
-        hearings: ((j['hearings'] as List?) ?? const [])
-            .map((e) => Hearing.fromJson(Map<String, dynamic>.from(e as Map)))
+        hearings: _maps(j['hearings']).map(Hearing.fromJson).toList(),
+        updates: _maps(j['updates']).map(CaseUpdate.fromJson).toList(),
+        documents: _maps(j['documents']).map(DocMeta.fromJson).toList(),
+        requests: _maps(j['wants'])
+            .where((e) => _s(e['state']) == 'open')
+            .map(CaseRequest.fromJson)
             .toList(),
-        updates: ((j['updates'] as List?) ?? const [])
-            .map((e) => CaseUpdate.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList(),
-        documents: ((j['documents'] as List?) ?? const [])
-            .map((e) => DocMeta.fromJson(Map<String, dynamic>.from(e as Map)))
+      );
+}
+
+/// A request opened for upload: the draft document's existing page positions.
+class RequestDetail {
+  RequestDetail({required this.id, required this.title, required this.text, required this.due, required this.pages});
+  final String id;
+  final String title;
+  final String text;
+  final String due;
+  final List<int> pages;
+  factory RequestDetail.fromJson(Map<String, dynamic> j) => RequestDetail(
+        id: _s(j['id']),
+        title: _s(j['title']),
+        text: _s(j['text']),
+        due: _s(j['due']),
+        pages: ((j['pages'] as List?) ?? const [])
+            .map((e) => e is int ? e : int.tryParse(_s(e)) ?? 0)
             .toList(),
       );
 }
@@ -141,6 +188,13 @@ class Thread {
   final String title;
   final bool open;
   final List<Message> messages;
+}
+
+class DocPage {
+  DocPage(this.bytes, this.mime);
+  final Uint8List bytes;
+  final String mime;
+  bool get isImage => mime.startsWith('image/');
 }
 
 class MattersRepository {
@@ -174,6 +228,48 @@ class MattersRepository {
 
   Future<void> send(String id, String text) async {
     await _dio.post('matters/$id/messages', data: {'text': text});
+  }
+
+  // ---- documents ----
+  Future<DocPage> page(String docId, int position) async {
+    final res = await _dio.get<List<int>>(
+      'documents/$docId/$position',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    final mime = res.headers.value('content-type') ?? '';
+    return DocPage(Uint8List.fromList(res.data ?? const []), mime);
+  }
+
+  // ---- requests (client uploads) ----
+  Future<RequestDetail> request(String rid) async {
+    final res = await _dio.get<Map<String, dynamic>>('requests/$rid');
+    return RequestDetail.fromJson(res.data ?? const {});
+  }
+
+  Future<void> uploadPage(String rid, Uint8List bytes, String mime) async {
+    await _dio.put(
+      'requests/$rid/pages',
+      data: bytes,
+      options: Options(contentType: mime),
+    );
+  }
+
+  Future<void> deletePage(String rid, int position) async {
+    await _dio.delete('requests/$rid/pages/$position');
+  }
+
+  Future<void> sendRequest(String rid) async {
+    await _dio.post('requests/$rid/send');
+  }
+
+  Future<void> cannotRequest(String rid, String text) async {
+    await _dio.post('requests/$rid/cannot', data: {'text': text});
+  }
+
+  // ---- hearings ----
+  Future<void> answerHearing(String hid, bool attend, String text) async {
+    await _dio.post('hearings/$hid/answer',
+        data: {'answer': attend ? 'yes' : 'no', 'text': text});
   }
 }
 
