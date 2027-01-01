@@ -16,3 +16,8 @@ final threadProvider =
     FutureProvider.autoDispose.family<Thread, String>((ref, id) async {
   return ref.watch(mattersRepositoryProvider).messages(id);
 });
+
+final requestDetailProvider =
+    FutureProvider.autoDispose.family<RequestDetail, String>((ref, rid) async {
+  return ref.watch(mattersRepositoryProvider).request(rid);
+});
