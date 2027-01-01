@@ -30,7 +30,8 @@ class MattersListScreen extends ConsumerWidget {
       ),
       body: RefreshIndicator(
         onRefresh: () async {
-          await ref.refresh(mattersListProvider.future);
+          ref.invalidate(mattersListProvider);
+          await ref.read(mattersListProvider.future);
         },
         child: AsyncView<List<Matter>>(
           value: matters,
