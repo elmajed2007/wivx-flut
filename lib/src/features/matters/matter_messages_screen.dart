@@ -142,7 +142,7 @@ class _Bubble extends StatelessWidget {
                   style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: fg.withOpacity(0.8))),
+                      color: fg.withValues(alpha: 0.8))),
             Text(message.text, style: TextStyle(color: fg)),
           ],
         ),
